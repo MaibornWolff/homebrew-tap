@@ -2,17 +2,43 @@ name: Test Sandbox formula
 
 on:
   pull_request:
-    paths:
-      - Formula/sandbox.rb
-      - .github/workflows/test-sandbox.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      test-sandbox: ${{ steps.scope.outputs.test-sandbox }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check whether Sandbox changed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = 'workflow_dispatch' ]; then
+            printf 'test-sandbox=true\n' >> "$GITHUB_OUTPUT"
+          else
+            changed=$(git diff --name-only HEAD^1 HEAD -- Formula/sandbox.rb .github/workflows/test-sandbox.yml)
+            if [ -n "$changed" ]; then
+              printf 'test-sandbox=true\n' >> "$GITHUB_OUTPUT"
+            else
+              printf 'test-sandbox=false\n' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
   install:
     name: Install Sandbox (${{ matrix.runner }})
+    needs: scope
+    if: needs.scope.outputs.test-sandbox == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -37,3 +63,25 @@ jobs:
         run: |
           brew install maibornwolff/tap/sandbox
           brew test maibornwolff/tap/sandbox
+
+  gate:
+    name: Sandbox formula gate
+    needs: [scope, install]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require successful tests when Sandbox changed
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          TEST_SANDBOX: ${{ needs.scope.outputs.test-sandbox }}
+          INSTALL_RESULT: ${{ needs.install.result }}
+        run: |
+          if [ "$SCOPE_RESULT" != success ]; then
+            echo '::error::Could not determine whether the Sandbox formula changed'
+            exit 1
+          fi
+          case "$TEST_SANDBOX/$INSTALL_RESULT" in
+            true/success|false/skipped) ;;
+            *) echo '::error::Sandbox formula tests did not pass'; exit 1 ;;
+          esac
