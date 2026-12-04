@@ -1,0 +1,39 @@
+name: Test Sandbox formula
+
+on:
+  pull_request:
+    paths:
+      - Formula/sandbox.rb
+      - .github/workflows/test-sandbox.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install Sandbox (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+      - name: Load the proposed formula
+        if: github.event_name == 'pull_request'
+        run: |
+          brew tap-new --no-git maibornwolff/tap
+          tap=$(brew --repository maibornwolff/tap)
+          mkdir -p "$tap/Formula"
+          cp Formula/sandbox.rb "$tap/Formula/sandbox.rb"
+      - name: Install and test the published Sandbox archive
+        run: |
+          brew install maibornwolff/tap/sandbox
+          brew test maibornwolff/tap/sandbox
