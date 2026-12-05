@@ -2,7 +2,7 @@
 
 ## Sandbox
 
-Install the [Sandbox CLI](https://github.com/MaibornWolff/sandbox) on macOS:
+Install the [Sandbox CLI](https://github.com/MaibornWolff/sandbox) on macOS or Linux with glibc (x86-64 or ARM64):
 
 ```sh
 brew install maibornwolff/tap/sandbox
