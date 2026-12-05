@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     env:
@@ -52,15 +52,19 @@ jobs:
         if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
-      - name: Load the proposed formula
-        if: github.event_name == 'pull_request'
-        run: |
-          brew tap-new --no-git maibornwolff/tap
-          tap=$(brew --repository maibornwolff/tap)
-          mkdir -p "$tap/Formula"
-          cp Formula/sandbox.rb "$tap/Formula/sandbox.rb"
       - name: Install and test the published Sandbox archive
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          fi
+          if [ "$EVENT_NAME" = 'pull_request' ]; then
+            brew tap-new --no-git maibornwolff/tap
+            tap=$(brew --repository maibornwolff/tap)
+            mkdir -p "$tap/Formula"
+            cp Formula/sandbox.rb "$tap/Formula/sandbox.rb"
+          fi
           brew install maibornwolff/tap/sandbox
           brew test maibornwolff/tap/sandbox
 
